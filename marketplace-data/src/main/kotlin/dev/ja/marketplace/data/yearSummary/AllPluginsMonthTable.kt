@@ -64,8 +64,8 @@ class AllPluginsMonthTable(
     override val chartPeriod: ChartPeriod = ChartPeriod.Day
     override val chartDateRange: YearMonthDayRange get() = month
 
-    // the last week, the other days of the month are shown on demand
-    override val collapsedRowCount: Int = 7
+    // the last three days like the tables of the years and months, the other days of the month are shown on demand
+    override val collapsedRowCount: Int = 3
 
     override val columns: List<DataTableColumn> = listOf(
         columnDay, columnSalesTotal, columnSalesFees, columnSalesPaid, columnMrr, columnArr, columnDownloads,

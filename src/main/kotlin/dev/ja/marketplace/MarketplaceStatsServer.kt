@@ -12,6 +12,7 @@ import dev.ja.marketplace.client.*
 import dev.ja.marketplace.client.model.*
 import dev.ja.marketplace.data.PluginData
 import dev.ja.marketplace.data.DataTable
+import dev.ja.marketplace.data.ChartPeriod
 import dev.ja.marketplace.data.LinkedChurnRate
 import dev.ja.marketplace.data.MarketplaceDataTableFactory
 import dev.ja.marketplace.data.RenderedDataTable
@@ -868,7 +869,7 @@ class MarketplaceStatsServer(
 
     /**
      * The sales of all paid and freemium plugins of today, yesterday, this week and this month, their sales and
-     * downloads by year and the sales of the current month, shown below the list of paid plugins.
+     * downloads by year and by month and the sales of the current month, shown below the list of paid plugins.
      *
      * @return The tables, empty if the summary is disabled or there are no paid plugins.
      */
@@ -883,14 +884,16 @@ class MarketplaceStatsServer(
         allPluginsSummaryCache?.takeIf { it.isValid(allData, today) }?.let { return it.value }
 
         val recent = AllPluginsRecentTable(exchangeRates, today)
-        val years = AllPluginsSummaryTable(exchangeRates)
+        val years = AllPluginsSummaryTable(exchangeRates, ChartPeriod.Year, today)
+        val months = AllPluginsSummaryTable(exchangeRates, ChartPeriod.Month, today)
         val month = AllPluginsMonthTable(exchangeRates, today)
         for (data in allData) {
             recent.add(data.plugin.name, data.sales)
             years.add(data.sales, data.licenses, data.monthlyDownloads, data.dailyDownloads)
+            months.add(data.sales, data.licenses, data.monthlyDownloads, data.dailyDownloads)
             month.add(data.sales, data.licenses, data.dailyDownloads)
         }
-        val tables = listOf(recent.renderTable(), years.renderTable(), month.renderTable()).filterNot(RenderedDataTable::isEmpty)
+        val tables = listOf(recent.renderTable(), years.renderTable(), months.renderTable(), month.renderTable()).filterNot(RenderedDataTable::isEmpty)
         allPluginsSummaryCache = AllPluginsCache(allData, today, tables)
         return tables
     }

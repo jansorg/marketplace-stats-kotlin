@@ -9,6 +9,7 @@ import dev.ja.marketplace.client.LicenseInfo
 import dev.ja.marketplace.client.YearMonthDay
 import dev.ja.marketplace.client.model.LicensePeriod
 import dev.ja.marketplace.client.model.PluginSale
+import dev.ja.marketplace.data.ChartPeriod
 import dev.ja.marketplace.data.DataTable
 import dev.ja.marketplace.data.IncompleteValue
 import dev.ja.marketplace.data.SimpleDateTableRow
@@ -46,6 +47,36 @@ class AllPluginsTablesTest {
         // the licenses of both plugins count, although their IDs are the same
         assertEquals(usd(40), value(table, row, "mrr"))
         assertEquals(usd(480), value(table, row, "arr"))
+    }
+
+    @Test
+    suspend fun summaryOfTheMonths() {
+        val today = YearMonthDay(2025, 1, 10)
+        val table = AllPluginsSummaryTable(exchangeRates, ChartPeriod.Month, today)
+        repeat(2) {
+            val sales = pluginSales()
+            table.add(sales, licenses(*sales.toTypedArray()), emptyList())
+        }
+
+        val rows = rows(table)
+        // the months from the first sale until today, the latest month first
+        assertEquals(13, rows.size)
+        assertEquals("2025-01", value(table, rows.first(), "month"))
+        assertEquals("2024-01", value(table, rows.last(), "month"))
+
+        val march = rows.single { it.values.values.contains("2024-03") }
+        assertEquals(usd(240), value(table, march, "sales"))
+        assertEquals(usd(20), value(table, march, "mrr"))
+        assertEquals(usd(240), value(table, march, "arr"))
+
+        val december = rows.single { it.values.values.contains("2024-12") }
+        assertEquals(usd(20), value(table, december, "sales"))
+        // the licenses of both plugins count, although their IDs are the same
+        assertEquals(usd(40), value(table, december, "mrr"))
+        assertEquals(usd(480), value(table, december, "arr"))
+
+        val withoutSales = rows.single { it.values.values.contains("2024-06") }
+        assertEquals(usd(0), value(table, withoutSales, "sales"))
     }
 
     @Test
