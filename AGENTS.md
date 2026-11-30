@@ -29,7 +29,7 @@ Dependency direction: root → `marketplace-data` → `marketplace-client`. All 
   foojay toolchain resolver (`settings.gradle.kts`). The default `java` on the PATH can be an older version.
 - Ktor 3.6 (client with the Java engine, server with Netty), kotlinx-serialization 1.11, kotlinx-coroutines 1.11,
   kotlinx-datetime 0.8 (the `0.6.x-compat` variant, which Ktor requires)
-- JTE 3.2.4 templates (`.kte`, Kotlin syntax), precompiled at build time
+- JTE 3.2.5 templates (`.kte`, Kotlin syntax), precompiled at build time
 - Clikt 5 for the CLI (`Application.kt`)
 - MCP Kotlin SDK (`io.modelcontextprotocol:kotlin-sdk-server`) for the MCP server at `/mcp`
 - Moneta (JSR 354, `moneta-core` only) for monetary amounts. Currency conversion uses the ECB reference rates, loaded
@@ -47,7 +47,7 @@ Version constraints to keep in mind when upgrading:
 - The JTE Gradle plugin (`gg.jte.gradle`) and the JTE runtime (`gg.jte:jte`) must have the same version, and it must match
   the JTE version required by `ktor-server-jte`. A mismatch fails `precompileJte` with an obscure Kotlin compiler error
   (`source must not be null`).
-- JTE compiles `.kte` templates with its own embedded Kotlin compiler (`jte-kotlin` 3.2.4 bundles Kotlin 2.2.20). That compiler
+- JTE compiles `.kte` templates with its own embedded Kotlin compiler (`jte-kotlin` 3.2.5 bundles Kotlin 2.2.20). That compiler
   can read class metadata up to Kotlin 2.3. If anything on the runtime classpath pulls in `kotlin-stdlib` 2.4 or newer,
   `precompileJte` fails with `Module was compiled with an incompatible version of Kotlin`. For that reason the project
   stays on Kotlin 2.3, and some dependencies are intentionally not on their latest version:
