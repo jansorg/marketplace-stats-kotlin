@@ -18,7 +18,7 @@ plugins {
     // https://plugins.gradle.org/plugin/com.gradleup.shadow
     id("com.gradleup.shadow") version "9.6.1"
     // https://plugins.gradle.org/plugin/gg.jte.gradle
-    id("gg.jte.gradle") version "3.2.4"
+    id("gg.jte.gradle") version "3.2.5"
     // https://github.com/gmazzo/gradle-buildconfig-plugin
     id("com.github.gmazzo.buildconfig") version "6.1.2"
 }
@@ -438,7 +438,7 @@ project(":") {
         implementation(platform("io.ktor:ktor-bom:$ktorVersion"))
 
         // https://mvnrepository.com/artifact/gg.jte/jte
-        implementation("gg.jte:jte:3.2.4")
+        implementation("gg.jte:jte:3.2.5")
 
         // https://github.com/snakeyaml/snakeyaml-engine, the file of the custom events of the charts
         implementation("org.snakeyaml:snakeyaml-engine:3.2")
