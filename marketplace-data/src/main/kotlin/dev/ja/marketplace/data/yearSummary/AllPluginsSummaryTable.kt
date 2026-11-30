@@ -25,27 +25,42 @@ import dev.ja.marketplace.data.trackers.PaymentAmountTracker
 import dev.ja.marketplace.data.trackers.RecurringRevenueSales
 import dev.ja.marketplace.exchangeRate.ExchangeRates
 import java.math.BigInteger
-import java.util.*
 
 /**
- * The sales, recurring revenue and downloads of all paid plugins of the account by year, like the columns of
- * [YearlySummaryTable]. The data of the plugins is added with [add], it doesn't use the data of a single plugin.
+ * The sales, recurring revenue and downloads of all paid plugins of the account by year or by month, like the columns
+ * of [YearlySummaryTable]. The data of the plugins is added with [add], it doesn't use the data of a single plugin.
  *
- * MRR and ARR are the sums of the MRR and ARR of the plugins at the end of each year, with the rules of the overview.
+ * MRR and ARR are the sums of the MRR and ARR of the plugins at the end of each period, with the rules of the overview.
  * The churn rate is the combined churn of the paid licenses of all plugins, the licenses of each plugin are counted
- * like in the table of the years of the plugin.
+ * like in the table of the years of the plugin. The churn of a month is a monthly rate, of a year an annual rate.
+ *
+ * @param period [ChartPeriod.Year] for the table of the years, [ChartPeriod.Month] for the table of the months.
  */
-class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : SimpleDataTable("Years", "all-plugins", "table-column-wide table-fixed-columns") {
-    private val columnYear = DataTableColumn("year", null)
+class AllPluginsSummaryTable(
+    private val displayExchangeRates: ExchangeRates,
+    private val period: ChartPeriod = ChartPeriod.Year,
+    private val today: YearMonthDay = YearMonthDay.now(),
+) : SimpleDataTable(
+    if (period == ChartPeriod.Month) "Months" else "Years",
+    if (period == ChartPeriod.Month) "all-plugins-months" else "all-plugins",
+    "table-column-wide table-fixed-columns",
+) {
+    init {
+        require(period != ChartPeriod.Day) { "The table of all plugins has no rows of days" }
+    }
+
+    private val periodName = if (period == ChartPeriod.Month) "month" else "year"
+
+    private val columnPeriod = DataTableColumn(periodName, null)
     private val columnSalesTotal = DataTableColumn("sales", "Sales Total", "num", chartMeasure = ChartMeasure.Flow, chartMetric = ChartMetric.Sales.id)
     private val columnSalesFees = DataTableColumn("fees", "Fees", "num", chartMeasure = ChartMeasure.Flow, chartMetric = ChartMetric.Fees.id)
     private val columnSalesPaid = DataTableColumn("paid", "Invoice", "num", chartMeasure = ChartMeasure.Flow, chartMetric = ChartMetric.Invoice.id)
     private val columnMrr = DataTableColumn(
-        "mrr", "MRR", "num", tooltip = "Monthly recurring revenue at the end of the year",
+        "mrr", "MRR", "num", tooltip = "Monthly recurring revenue at the end of the $periodName",
         chartMeasure = ChartMeasure.Stock, chartMetric = ChartMetric.Mrr.id,
     )
     private val columnArr = DataTableColumn(
-        "arr", "ARR", "num", tooltip = "Annual recurring revenue at the end of the year",
+        "arr", "ARR", "num", tooltip = "Annual recurring revenue at the end of the $periodName",
         chartMeasure = ChartMeasure.Stock, chartMetric = ChartMetric.Arr.id,
     )
     private val columnChurn = DataTableColumn(
@@ -57,24 +72,26 @@ class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : 
         chartMeasure = ChartMeasure.Flow, chartMetric = ChartMetric.Downloads.id,
     )
 
+    // the keys are the first days of the periods
     private val totalSales = PaymentAmountTracker(YearMonthDayRange.MAX, displayExchangeRates)
-    private val salesByYear = TreeMap<Int, PaymentAmountTracker>(Comparator.reverseOrder())
-    private val downloadsByYear = TreeMap<Int, BigInteger>(Comparator.reverseOrder())
-    private val mrrByYear = HashMap<Int, MonetaryAmountTracker>()
-    private val arrByYear = HashMap<Int, MonetaryAmountTracker>()
-    private val churnByYear = HashMap<Int, ChurnResult<LicenseInfo>>()
+    private val salesByPeriod = HashMap<YearMonthDay, PaymentAmountTracker>()
+    private val downloadsByPeriod = HashMap<YearMonthDay, BigInteger>()
+    private val mrrByPeriod = HashMap<YearMonthDay, MonetaryAmountTracker>()
+    private val arrByPeriod = HashMap<YearMonthDay, MonetaryAmountTracker>()
+    private val churnByPeriod = HashMap<YearMonthDay, ChurnResult<LicenseInfo>>()
+    private val currentPeriod = periodStart(today)
 
     override val isChartable: Boolean = true
-    override val chartPeriod: ChartPeriod = ChartPeriod.Year
+    override val chartPeriod: ChartPeriod = period
 
-    // the last three years, the earlier years are shown on demand
+    // the last three years or months, the earlier periods are shown on demand
     override val collapsedRowCount: Int = 3
 
     override val columns: List<DataTableColumn> = listOf(
-        columnYear, columnSalesTotal, columnSalesFees, columnSalesPaid, columnMrr, columnArr, columnChurn, columnDownloads,
+        columnPeriod, columnSalesTotal, columnSalesFees, columnSalesPaid, columnMrr, columnArr, columnChurn, columnDownloads,
     )
 
-    /** The first day with data of the plugins, the sums of the first year only cover a part of it. */
+    /** The first day with data of the plugins, the sums of the first period only cover a part of it. */
     private var start: YearMonthDay? = null
 
     /**
@@ -92,37 +109,40 @@ class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : 
         ).minOrNull()
         for (sale in sales) {
             totalSales.add(sale.date, sale.amountUSD, sale.amount)
-            salesByYear.getOrPut(sale.date.year) { PaymentAmountTracker(YearMonthDayRange.ofYear(sale.date.year), displayExchangeRates) }
+            val periodStart = periodStart(sale.date)
+            salesByPeriod.getOrPut(periodStart) { PaymentAmountTracker(periodRange(periodStart), displayExchangeRates) }
                 .add(sale.date, sale.amountUSD, sale.amount)
         }
         for (download in downloads) {
-            downloadsByYear.merge(download.firstOfMonth.year, download.downloads.toBigInteger(), BigInteger::add)
+            downloadsByPeriod.merge(periodStart(download.firstOfMonth), download.downloads.toBigInteger(), BigInteger::add)
         }
 
         // the trackers of each plugin, the IDs of the licenses of different plugins could be the same
-        val firstYear = licenses.mapNotNull { it.validity?.start?.year }.minOrNull() ?: return
+        val firstDay = licenses.mapNotNull { it.validity?.start }.minOrNull() ?: return
         val subscriptions = licenses.filter(RecurringRevenueSales::isRecurring)
         val churnValidities = ChurnValidities(licenses)
-        val today = YearMonthDay.now()
-        for (year in firstYear..today.year) {
-            // the recurring revenue of the current year at today
-            val yearRange = YearMonthDayRange.ofYear(year).let { it.copy(end = minOf(it.end, today)) }
-            val mrr = MonthlyRecurringRevenueTracker(yearRange, displayExchangeRates)
-            val arr = AnnualRecurringRevenueTracker(yearRange, displayExchangeRates)
+        var periodStart = periodStart(firstDay)
+        while (periodStart <= currentPeriod) {
+            // the recurring revenue of the current period at today
+            val range = periodRange(periodStart).let { it.copy(end = minOf(it.end, today)) }
+            val mrr = MonthlyRecurringRevenueTracker(range, displayExchangeRates)
+            val arr = AnnualRecurringRevenueTracker(range, displayExchangeRates)
             for (license in subscriptions) {
                 mrr.processLicenseSale(license)
                 arr.processLicenseSale(license)
             }
-            mrrByYear.getOrPut(year) { MonetaryAmountTracker(displayExchangeRates) }.add(mrr.getResult().amounts)
-            arrByYear.getOrPut(year) { MonetaryAmountTracker(displayExchangeRates) }.add(arr.getResult().amounts)
+            mrrByPeriod.getOrPut(periodStart) { MonetaryAmountTracker(displayExchangeRates) }.add(mrr.getResult().amounts)
+            arrByPeriod.getOrPut(periodStart) { MonetaryAmountTracker(displayExchangeRates) }.add(arr.getResult().amounts)
 
-            // the churn of the current year until today, licenses expiring later in the year may still be renewed
-            val churn = licenseChurnProcessor(yearRange)
+            // the churn of the current period until today, licenses expiring later in the period may still be renewed
+            val churn = licenseChurnProcessor(range)
             for (license in licenses) {
                 val validity = churnValidities.validity(license) ?: continue
                 churn.processValue(license, validity, license.isCountedByChurn(null))
             }
-            churnByYear.merge(year, churn.getResult(null), ChurnResult<LicenseInfo>::plus)
+            churnByPeriod.merge(periodStart, churn.getResult(null), ChurnResult<LicenseInfo>::plus)
+
+            periodStart = nextPeriod(periodStart)
         }
     }
 
@@ -134,42 +154,40 @@ class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : 
     }
 
     override suspend fun createSections(): List<DataTableSection> {
-        val years = (salesByYear.keys + downloadsByYear.keys + mrrByYear.keys).toSortedSet(Comparator.reverseOrder())
-        if (years.isEmpty()) {
-            return emptyList()
-        }
+        val firstPeriod = (salesByPeriod.keys + downloadsByPeriod.keys + mrrByPeriod.keys).minOrNull() ?: return emptyList()
 
-        val now = YearMonthDay.now()
-        // the years without data between the first year and today are shown, too
-        val rows = (now.year downTo years.last()).map { year ->
-            val sales = salesByYear[year] ?: PaymentAmountTracker(YearMonthDayRange.ofYear(year), displayExchangeRates)
-            // the sums of the current year and of the first year, if the plugins started within the year
-            val isPartialYear = isPartialPeriod(YearMonthDay(year, 1, 1), start)
-            val incompleteSums = year == now.year || isPartialYear
+        // the periods without data between the first period and today are shown, too
+        val periods = generateSequence(currentPeriod) { previousPeriod(it).takeIf { previous -> previous >= firstPeriod } }
+        val rows = periods.map { periodStart ->
+            val sales = salesByPeriod[periodStart] ?: PaymentAmountTracker(periodRange(periodStart), displayExchangeRates)
+            val isCurrent = periodStart == currentPeriod
+            // the sums of the current period and of the first period, if the plugins started within the period
+            val isPartial = isPartialPeriod(periodStart, start)
+            val incompleteSums = isCurrent || isPartial
             SimpleDateTableRow(
                 values = mapOf(
-                    columnYear to year,
+                    columnPeriod to periodLabel(periodStart),
                     columnSalesTotal to incompleteIf(sales.totalAmount, incompleteSums),
                     columnSalesFees to incompleteIf(sales.feesAmount, incompleteSums),
                     columnSalesPaid to incompleteIf(sales.paidAmount, incompleteSums),
-                    // the recurring revenue of the current year is incomplete,
-                    // it's the value of today, it changes until the end of the year
-                    columnMrr to recurringRevenue(mrrByYear[year], year == now.year),
-                    columnArr to recurringRevenue(arrByYear[year], year == now.year),
-                    columnChurn to (churnByYear[year]?.getRenderedChurnRate(null, isIncomplete = incompleteSums) ?: NoValue),
+                    // the recurring revenue of the current period is incomplete,
+                    // it's the value of today, it changes until the end of the period
+                    columnMrr to recurringRevenue(mrrByPeriod[periodStart], isCurrent),
+                    columnArr to recurringRevenue(arrByPeriod[periodStart], isCurrent),
+                    columnChurn to (churnByPeriod[periodStart]?.getRenderedChurnRate(null, isIncomplete = incompleteSums) ?: NoValue),
                     // the downloads of a day are reported on the next day at the earliest
-                    columnDownloads to incompleteIf(downloadsByYear[year] ?: BigInteger.ZERO, incompleteSums),
+                    columnDownloads to incompleteIf(downloadsByPeriod[periodStart] ?: BigInteger.ZERO, incompleteSums),
                 ),
                 tooltips = mapOf(
-                    columnMrr to IncompleteRecurringRevenueTooltip.takeIf { year == now.year },
-                    columnArr to IncompleteRecurringRevenueTooltip.takeIf { year == now.year },
-                    columnChurn to churnByYear[year]?.takeIf { it.previousActiveItemCount > 0 }?.getChurnRateTooltip(isIncomplete = year == now.year),
-                    columnDownloads to IncompleteDownloadsTooltip.takeIf { year == now.year },
-                    columnYear to start?.let(::partialPeriodTooltip).takeIf { isPartialYear },
+                    columnMrr to IncompleteRecurringRevenueTooltip.takeIf { isCurrent },
+                    columnArr to IncompleteRecurringRevenueTooltip.takeIf { isCurrent },
+                    columnChurn to churnByPeriod[periodStart]?.takeIf { it.previousActiveItemCount > 0 }?.getChurnRateTooltip(isIncomplete = isCurrent),
+                    columnDownloads to IncompleteDownloadsTooltip.takeIf { isCurrent },
+                    columnPeriod to start?.let(::partialPeriodTooltip).takeIf { isPartial },
                 ),
-                cssClass = if (year == now.year) "today" else null,
+                cssClass = if (isCurrent) "today" else null,
             )
-        }
+        }.toList()
 
         return listOf(
             SimpleTableSection(
@@ -180,7 +198,7 @@ class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : 
                             columnSalesTotal to totalSales.totalAmount,
                             columnSalesFees to totalSales.feesAmount,
                             columnSalesPaid to totalSales.paidAmount,
-                            columnDownloads to downloadsByYear.values.fold(BigInteger.ZERO, BigInteger::add),
+                            columnDownloads to downloadsByPeriod.values.fold(BigInteger.ZERO, BigInteger::add),
                         ),
                     )
                 )
@@ -191,5 +209,32 @@ class AllPluginsSummaryTable(private val displayExchangeRates: ExchangeRates) : 
     private fun recurringRevenue(amounts: MonetaryAmountTracker?, isIncomplete: Boolean): Any {
         val amount = (amounts ?: MonetaryAmountTracker(displayExchangeRates)).getTotalAmount()
         return if (isIncomplete) IncompleteValue(amount) else amount
+    }
+
+    /** @return The first day of the year or month of the [date]. */
+    private fun periodStart(date: YearMonthDay): YearMonthDay = when (period) {
+        ChartPeriod.Month -> YearMonthDay(date.year, date.month, 1)
+        else -> YearMonthDay(date.year, 1, 1)
+    }
+
+    private fun periodRange(periodStart: YearMonthDay): YearMonthDayRange = when (period) {
+        ChartPeriod.Month -> YearMonthDayRange.ofMonth(periodStart.year, periodStart.month)
+        else -> YearMonthDayRange.ofYear(periodStart.year)
+    }
+
+    private fun nextPeriod(periodStart: YearMonthDay): YearMonthDay = when (period) {
+        ChartPeriod.Month -> periodStart.add(0, 1, 0)
+        else -> periodStart.add(1, 0, 0)
+    }
+
+    private fun previousPeriod(periodStart: YearMonthDay): YearMonthDay = when (period) {
+        ChartPeriod.Month -> periodStart.add(0, -1, 0)
+        else -> periodStart.add(-1, 0, 0)
+    }
+
+    /** The first column: the year as number or the month as `2024-05`, see [ChartValues.xValue]. */
+    private fun periodLabel(periodStart: YearMonthDay): Any = when (period) {
+        ChartPeriod.Month -> monthLabel(periodStart.year, periodStart.month)
+        else -> periodStart.year
     }
 }
