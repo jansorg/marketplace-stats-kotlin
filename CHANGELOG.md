@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.57.0
+
+- The page of all plugins has a table "Months" after the table "Years", with the same columns: the sales, fees,
+  invoice, MRR, ARR, churn and downloads of each month. `marketplace-data`: `AllPluginsSummaryTable` takes the period
+  of its rows (`ChartPeriod.Year` or `ChartPeriod.Month`) and the current day.
+- The tables "Years", "Months" and "This Month" of the page of all plugins show their last three rows, the others are
+  shown on demand.
+- Updated Ktor to 3.6.2, JTE to 3.2.5, Logback to 1.6.8 and Gradle to 9.9.3.
+
 ## 0.56.0
 
 - The page of all plugins has a table "Recent Sales" with the sales of each paid plugin today, yesterday, this week
