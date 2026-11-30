@@ -319,7 +319,7 @@ project(":") {
 
     dependencies {
         // https://github.com/google/closure-compiler
-        closureCompiler("com.google.javascript:closure-compiler:v20261021")
+        closureCompiler("com.google.javascript:closure-compiler:v20261129")
     }
 
     // the modules of the charts, main.js and its imports
@@ -418,7 +418,7 @@ project(":") {
 
         // https://mvnrepository.com/artifact/ch.qos.logback/logback-classic
         // only the application, the libraries log with SLF4J and leave the choice of the backend to their users
-        implementation("ch.qos.logback:logback-classic:1.6.5")
+        implementation("ch.qos.logback:logback-classic:1.6.8")
 
         // https://github.com/ajalt/clikt
         implementation("com.github.ajalt.clikt:clikt:5.1.0")
