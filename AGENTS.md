@@ -22,7 +22,7 @@ Dependency direction: root → `marketplace-data` → `marketplace-client`. All 
 
 ## Tech Stack
 
-- Gradle 9.8 with the Kotlin DSL and configuration cache enabled
+- Gradle 9.9 with the Kotlin DSL and configuration cache enabled
 - Kotlin 2.3.21 (JVM plugin and serialization plugin)
 - Java: built and run with JDK 27 (Gradle toolchain, CI, Docker image `eclipse-temurin:27-jre`). The bytecode targets
   Java 25 because Kotlin 2.3 can't emit JVM 27 bytecode. Gradle uses a locally installed JDK 27 or downloads one via the
@@ -54,6 +54,7 @@ Version constraints to keep in mind when upgrading:
   - `kotlinx-serialization-json` 1.11.0 (1.12 requires Kotlin 2.4)
   - `dev.hsbrysk:caffeine-coroutines` 2.0.4 (2.0.5 requires Kotlin 2.4)
   - `kotlinx-serialization-protobuf` (format of the persistent cache) must have the same version as `kotlinx-serialization-json`
+  - `com.github.ajalt.clikt:clikt` 5.1.0 (5.2 requires Kotlin 2.4)
   - `io.modelcontextprotocol:kotlin-sdk-server` 0.14.0 (0.15 requires Kotlin 2.4). It depends on older Ktor modules,
     the `ktor-bom` platform aligns them with the Ktor version of the project.
 
