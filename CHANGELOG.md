@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `marketplace-client`: `PriceInfoData` has the discounted prices `priceDiscounted` and `priceDiscountedTaxed` of
+  `/api/marketplace/plugin/{id}/prices`, the Marketplace returns them only while the plugin has a discount, and only
+  for the first year.
+
 ## 0.57.0
 
 - The page of all plugins has a table "Months" after the table "Years", with the same columns: the sales, fees,
