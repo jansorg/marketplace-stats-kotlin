@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.58.0
 
 - `marketplace-client`: `PriceInfoData` has the discounted prices `priceDiscounted` and `priceDiscountedTaxed` of
   `/api/marketplace/plugin/{id}/prices`, the Marketplace returns them only while the plugin has a discount, and only
